@@ -1,0 +1,8 @@
+fork-build/
+dist/
+dist-*/
+*.exe
+*.dll
+*.log
+*.o
+*.obj

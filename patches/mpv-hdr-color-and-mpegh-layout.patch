@@ -1,0 +1,80 @@
+diff --git a/audio/decode/ad_lavc.c b/audio/decode/ad_lavc.c
+index 92b7af8..effb955 100644
+--- a/audio/decode/ad_lavc.c
++++ b/audio/decode/ad_lavc.c
+@@ -146,6 +146,14 @@ static bool init(struct mp_filter *da, struct mp_codec_params *codec,
+         return false;
+     }
+ 
++    if (ctx->avctx->codec_id == AV_CODEC_ID_MPEGH_3D_AUDIO &&
++        ctx->avctx->ch_layout.nb_channels == 0)
++    {
++        av_channel_layout_uninit(&ctx->avctx->ch_layout);
++        av_channel_layout_from_mask(&ctx->avctx->ch_layout,
++                                    AV_CH_LAYOUT_5POINT1);
++    }
++
+     mp_set_avcodec_threads(da->log, ctx->avctx, opts->threads);
+ 
+     /* open it */
+diff --git a/video/decode/vd_lavc.c b/video/decode/vd_lavc.c
+index a1834e2..2ffd285 100644
+--- a/video/decode/vd_lavc.c
++++ b/video/decode/vd_lavc.c
+@@ -882,6 +882,21 @@ static void init_avctx(struct mp_filter *vd)
+     if (avcodec_open2(avctx, lavc_codec, NULL) < 0)
+         goto error;
+ 
++    /* Some decoders (e.g. VVC) default to bt.709 instead of signalling the real
++     * colorimetry, so HDR content ends up displayed as SDR. Restore the
++     * container values, which FFmpeg propagates to frames. */
++    if (c->lav_codecpar) {
++        AVCodecParameters *par = c->lav_codecpar;
++        if (par->color_primaries != AVCOL_PRI_UNSPECIFIED)
++            avctx->color_primaries = par->color_primaries;
++        if (par->color_trc != AVCOL_TRC_UNSPECIFIED)
++            avctx->color_trc = par->color_trc;
++        if (par->color_space != AVCOL_SPC_UNSPECIFIED)
++            avctx->colorspace = par->color_space;
++        if (par->color_range != AVCOL_RANGE_UNSPECIFIED)
++            avctx->color_range = par->color_range;
++    }
++
+     // Sometimes, the first packet contains information required for correct
+     // decoding of the rest of the stream. The only currently known case is the
+     // x264 build number (encoded in a SEI element), needed to enable a
+@@ -1312,6 +1327,34 @@ static int decode_frame(struct mp_filter *vd)
+ 
+     mp_codec_info_from_av(avctx, ctx->codec);
+ 
++    /* Decoders like VVC leave the frame colorimetry unspecified even when they
++     * parsed bt.2020/PQ from the bitstream (it only lands in avctx), which makes
++     * HDR content look washed out. Fall back to avctx, then to the container. */
++    if (ctx->pic->color_primaries == AVCOL_PRI_UNSPECIFIED)
++        ctx->pic->color_primaries = avctx->color_primaries;
++    if (ctx->pic->color_trc == AVCOL_TRC_UNSPECIFIED)
++        ctx->pic->color_trc = avctx->color_trc;
++    if (ctx->pic->colorspace == AVCOL_SPC_UNSPECIFIED)
++        ctx->pic->colorspace = avctx->colorspace;
++    if (ctx->pic->color_range == AVCOL_RANGE_UNSPECIFIED)
++        ctx->pic->color_range = avctx->color_range;
++
++    if (ctx->codec->lav_codecpar) {
++        AVCodecParameters *par = ctx->codec->lav_codecpar;
++        if (ctx->pic->color_primaries == AVCOL_PRI_UNSPECIFIED &&
++            par->color_primaries != AVCOL_PRI_UNSPECIFIED)
++            ctx->pic->color_primaries = par->color_primaries;
++        if (ctx->pic->color_trc == AVCOL_TRC_UNSPECIFIED &&
++            par->color_trc != AVCOL_TRC_UNSPECIFIED)
++            ctx->pic->color_trc = par->color_trc;
++        if (ctx->pic->colorspace == AVCOL_SPC_UNSPECIFIED &&
++            par->color_space != AVCOL_SPC_UNSPECIFIED)
++            ctx->pic->colorspace = par->color_space;
++        if (ctx->pic->color_range == AVCOL_RANGE_UNSPECIFIED &&
++            par->color_range != AVCOL_RANGE_UNSPECIFIED)
++            ctx->pic->color_range = par->color_range;
++    }
++
+     // If something was decoded successfully, it must return a frame with valid
+     // data.
+     mp_assert(ctx->pic->buf[0]);
