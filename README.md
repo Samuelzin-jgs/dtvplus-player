@@ -291,6 +291,14 @@ O `build-msys2.sh` ainda não inclui `libdvdnav`, então o build de Windows não
 
 ---
 
+## Prints em 4K HDR
+
+Com o `linux/mpv.conf`, a tecla `s` em um vídeo HDR salva um AVIF em BT.2020/PQ, 10 bits, na
+resolução já ampliada pelo LCEVC (3840×2160). Vídeo SDR continua em JPG. Só funciona se o
+FFmpeg tiver um codificador AV1 (`--enable-libaom`), que o `build-msys2.sh` ainda não inclui.
+
+---
+
 ## Verificando o build
 
 ```bash
