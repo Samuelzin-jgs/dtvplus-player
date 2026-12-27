@@ -1,0 +1,30 @@
+diff --git a/player/discnav.c b/player/discnav.c
+index 8c8ad52..96b2d88 100644
+--- a/player/discnav.c
++++ b/player/discnav.c
+@@ -471,6 +471,9 @@ static void ensure_menu_sub_selection(struct MPContext *mpctx, bool menu_on)
+             st->menu_saved_track = cur;
+         mp_switch_track_n(mpctx, 0, STREAM_SUB, pick, 0);
+         st->menu_selected_track = pick;
++        // On a still the demuxer may have hit EOF before this selection, and
++        // would never re-deliver the one-shot menu subpicture on its own.
++        demux_nav_refresh(mpctx->demuxer);
+     } else {
+         if (!st->menu_selected_track)
+             return;
+diff --git a/player/sub.c b/player/sub.c
+index 294922a..6534739 100644
+--- a/player/sub.c
++++ b/player/sub.c
+@@ -126,6 +126,11 @@ static bool update_subtitle(struct MPContext *mpctx, double video_pts,
+     bool sub_updated = false;
+     sub_read_packets(dec_sub, video_pts, mpctx->paused, &packets_read, &sub_updated);
+ 
++    // A menu subpicture can arrive after its still frame was shown. No further
++    // video frame will come to draw it.
++    if (sub_updated && mpctx->disc_nav_still_frame)
++        osd_changed(mpctx->osd);
++
+     double osd_pts = osd_get_force_video_pts(mpctx->osd);
+ 
+     // Check if we need to update subtitles for these special cases. Always

@@ -78,7 +78,10 @@ O que é efetivamente novo aqui, e que é o conteúdo deste repo:
   seguro do filtro e normalização de timestamps no wrapper do `libmpeghdec`.
 - `patches/mpv-hdr-color-and-mpegh-layout.patch` — correção de colorimetria HDR no
   `vd_lavc.c` e layout 5.1 padrão para MPEG-H no `ad_lavc.c`.
+- `patches/mpv-dvd-menu-still.patch` — correção dos menus de DVD que às vezes abriam
+  sem os títulos e a seleção.
 - `portable_config/scripts/lcevc-auto.lua` — ativação automática do filtro.
+- `linux/mpv.conf` — configuração usada no Linux (NVIDIA, Wayland), com menus de DVD.
 - `installer.nsi`, `build-msys2.sh`, ícone e rebranding.
 
 ---
@@ -258,6 +261,33 @@ gpu-api=vulkan
   mpv resolvia o layout padrão para *stereo*, e o decoder falhava com
   `MPEGH_DEC_BUFFER_ERROR`. O patch força 5.1, que é o que funciona (stereo e 7.1
   falham).
+
+### `patches/mpv-dvd-menu-still.patch`
+
+Aplique na árvore do mpv, junto com o patch acima. Testado no Linux sobre o mpv 0.42.0.
+
+- **`player/discnav.c`** — se o menu só era selecionado depois que a leitura do disco já
+  tinha parado no quadro fixo, a imagem dos botões nunca era reenviada. O patch pede o
+  reenvio ao selecionar.
+- **`player/sub.c`** — redesenha a tela quando a imagem dos botões chega depois do quadro
+  fixo.
+
+---
+
+## Menus de DVD
+
+O mpv 0.42 já tem menus de DVD, mas desligados. Para abrir direto no menu, compile com
+`-Ddvdnav=enabled` (exige `libdvdnav`) e ponha no `mpv.conf`:
+
+```
+disc-menu=yes
+```
+
+Abra a pasta do DVD, o `VIDEO_TS.IFO` ou o `.iso`. No menu: mouse ou setas escolhem,
+clique ou Enter abre, `Ctrl+m` volta ao menu durante o vídeo. A tecla `v` esconde as
+legendas e, junto, os botões do menu.
+
+O `build-msys2.sh` ainda não inclui `libdvdnav`, então o build de Windows não abre DVDs.
 
 ---
 
