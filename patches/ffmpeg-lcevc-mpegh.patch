@@ -238,3 +238,18 @@ index 6d4315c..3aabebe 100644
      .activate      = activate,
      FILTER_INPUTS(ff_video_default_filterpad),
      FILTER_OUTPUTS(lcevc_outputs),
+diff --git a/libavformat/mov.c b/libavformat/mov.c
+index 4aeb80a..8f4ea40 100644
+--- a/libavformat/mov.c
++++ b/libavformat/mov.c
+@@ -13218,7 +13218,9 @@ static int mov_read_seek(AVFormatContext *s, int stream_index, int64_t sample_ti
+                 continue;
+ 
+             timestamp = av_rescale_q(seek_timestamp, s->streams[stream_index]->time_base, st->time_base);
+-            sample = mov_seek_stream(s, st, timestamp, flags);
++            /* Start the other streams at or before the seek point; the next
++             * keyframe can be a second later and leave a hole (MPEG-H audio). */
++            sample = mov_seek_stream(s, st, timestamp, flags | AVSEEK_FLAG_BACKWARD);
+             if (sample >= 0)
+                 sti->skip_samples = mov_get_skip_samples(st, sample);
+         }
